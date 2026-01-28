@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+venv/
+.env/
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+
+# IDEs
+.vscode/
+.idea/
+*.iml
+.eclipse/
+eclipse-workspace/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
