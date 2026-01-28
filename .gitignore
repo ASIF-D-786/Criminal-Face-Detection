@@ -1,3 +1,6 @@
+# Uploaded media (DO NOT COMMIT)
+uploads/
+
 HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar

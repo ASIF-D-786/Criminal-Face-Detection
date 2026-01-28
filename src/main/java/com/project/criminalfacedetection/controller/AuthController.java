@@ -1,63 +1,79 @@
 package com.project.criminalfacedetection.controller;
 
-import com.project.criminalfacedetection.model.Role;
+import com.project.criminalfacedetection.dto.LoginRequest;
+import com.project.criminalfacedetection.dto.RegisterRequest;
 import com.project.criminalfacedetection.model.User;
 import com.project.criminalfacedetection.repository.UserRepository;
 import com.project.criminalfacedetection.security.JwtUtil;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/auth")
-public class    AuthController {
-    @Autowired
-    private JwtUtil jwtUtil;
+@CrossOrigin(origins = "http://localhost:5173")
+public class AuthController {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final JwtUtil jwtUtil;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    public AuthController(
+            JwtUtil jwtUtil,
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder
+    ) {
+        this.jwtUtil = jwtUtil;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
 
     // ================= REGISTER =================
     @PostMapping("/register")
-    public String register(@RequestBody User user) {
+    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
 
-        if (user.getUsername() == null || user.getPassword() == null) {
-            return "Username or password missing";
+        if (userRepository.existsByUsername(request.getUsername())) {
+            return ResponseEntity.badRequest().body("Username already exists");
         }
 
-        if (userRepository.findByUsername(user.getUsername()) != null) {
-            return "Username already exists";
-        }
+        User user = new User();
+        user.setUsername(request.getUsername());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
 
-        // Encrypt password
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
-
-        // Assign default role
-        user.setRole(Role.OFFICER);
+        // ✅ FORCE UPPERCASE ROLE
+        user.setRole(request.getRole().toUpperCase());
 
         userRepository.save(user);
-        return "User registered successfully";
+
+        return ResponseEntity.ok("User registered successfully");
     }
 
     // ================= LOGIN =================
     @PostMapping("/login")
-    public String login(@RequestBody User user) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
 
-        User existingUser = userRepository.findByUsername(user.getUsername());
+        User user = userRepository.findByUsername(request.getUsername());
 
-        if (existingUser == null) {
-            return "User not found";
+        if (user == null) {
+            return ResponseEntity.badRequest().body("User not found");
         }
 
-        if (!passwordEncoder.matches(user.getPassword(), existingUser.getPassword())) {
-            return "Invalid password";
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            return ResponseEntity.badRequest().body("Invalid password");
         }
 
-        return jwtUtil.generateToken(existingUser.getUsername());
+        String token = jwtUtil.generateToken(
+                user.getUsername(),
+                user.getRole()
+        );
 
+        Map<String, Object> response = new HashMap<>();
+        response.put("token", token);
+        response.put("role", user.getRole());
 
+        return ResponseEntity.ok(response);
     }
 }

@@ -9,8 +9,8 @@ import com.project.criminalfacedetection.repository.AiAnalysisResultRepository;
 import com.project.criminalfacedetection.repository.ComplaintRepository;
 import com.project.criminalfacedetection.service.AuditLogService;
 import com.project.criminalfacedetection.service.FaceRecognitionService;
+import com.project.criminalfacedetection.service.NotificationService;
 import com.project.criminalfacedetection.utils.FileStorageUtil;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,11 +19,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/complaints")
+@CrossOrigin(origins = "http://localhost:5173")
 public class ComplaintController {
 
     @Autowired
@@ -37,6 +39,9 @@ public class ComplaintController {
 
     @Autowired
     private AiAnalysisResultRepository aiAnalysisResultRepository;
+
+    @Autowired
+    private NotificationService notificationService;
 
     // ================= USER: SUBMIT COMPLAINT (TEXT ONLY) =================
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -52,7 +57,12 @@ public class ComplaintController {
 
         Complaint saved = complaintRepository.save(complaint);
 
-        // 🔐 AUDIT LOG
+        notificationService.createNotification(
+                null,
+                "OFFICER",
+                "New complaint created by user: " + authentication.getName()
+        );
+
         auditLogService.log(
                 "CREATE_COMPLAINT",
                 authentication.getName(),
@@ -99,7 +109,12 @@ public class ComplaintController {
 
             Complaint savedComplaint = complaintRepository.save(complaint);
 
-            // 🔐 AUDIT LOG
+            notificationService.createNotification(
+                    null,
+                    "OFFICER",
+                    "New complaint with media uploaded by user: " + authentication.getName()
+            );
+
             auditLogService.log(
                     "CREATE_COMPLAINT_WITH_MEDIA",
                     authentication.getName(),
@@ -107,7 +122,6 @@ public class ComplaintController {
                     savedComplaint.getId()
             );
 
-            // 🔐 AI ANALYSIS (FAIL-SAFE)
             try {
                 FaceRecognitionResponse aiResponse =
                         faceRecognitionService.recognize(mediaPath);
@@ -123,16 +137,13 @@ public class ComplaintController {
                         aiAnalysisResultRepository.save(result);
                     }
                 }
-            } catch (Exception aiEx) {
-                System.out.println("⚠️ AI service failed: " + aiEx.getMessage());
-            }
+            } catch (Exception ignored) {}
 
             return ResponseEntity
                     .status(HttpStatus.CREATED)
                     .body(mapToResponse(savedComplaint));
 
         } catch (Exception e) {
-            e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
@@ -152,12 +163,17 @@ public class ComplaintController {
                     .orElseThrow(() -> new RuntimeException("Complaint not found"));
 
             String videoPath = FileStorageUtil.saveVideo(video);
+
             complaint.setMediaPath(videoPath);
             complaint.setMediaType("VIDEO");
-
             complaintRepository.save(complaint);
 
-            // 🔐 AUDIT LOG
+            notificationService.createNotification(
+                    null,
+                    "OFFICER",
+                    "New video evidence uploaded for complaint ID: " + id
+            );
+
             auditLogService.log(
                     "UPLOAD_COMPLAINT_VIDEO",
                     authentication.getName(),
@@ -167,8 +183,11 @@ public class ComplaintController {
 
             return ResponseEntity.ok(mapToResponse(complaint));
 
+        } catch (IOException e) {
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Failed to save video file");
         } catch (Exception e) {
-            e.printStackTrace();
             return ResponseEntity
                     .status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Failed to upload video");
@@ -177,9 +196,7 @@ public class ComplaintController {
 
     // ================= USER: VIEW OWN COMPLAINTS =================
     @GetMapping("/my")
-    public ResponseEntity<List<ComplaintResponse>> getMyComplaints(
-            Authentication authentication
-    ) {
+    public ResponseEntity<List<ComplaintResponse>> getMyComplaints(Authentication authentication) {
         return ResponseEntity.ok(
                 complaintRepository.findByUsername(authentication.getName())
                         .stream()
@@ -212,7 +229,12 @@ public class ComplaintController {
         complaint.setStatus(status);
         Complaint updated = complaintRepository.save(complaint);
 
-        // 🔐 AUDIT LOG
+        notificationService.createNotification(
+                updated.getUsername(),
+                "USER",
+                "Your complaint ID " + id + " status changed to " + status
+        );
+
         auditLogService.log(
                 "UPDATE_COMPLAINT_STATUS",
                 authentication.getName(),

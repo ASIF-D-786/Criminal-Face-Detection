@@ -25,53 +25,40 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
         http
-                // ❌ CSRF OFF (JWT)
+                .cors(cors -> {})
                 .csrf(csrf -> csrf.disable())
+                .sessionManagement(s ->
+                        s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-                // ❌ STATELESS
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
-
-                // 🔐 AUTH RULES
                 .authorizeHttpRequests(auth -> auth
 
-                        // AUTH
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/test/**").permitAll()
 
-                        // FACE AI (Flask)
-                        .requestMatchers("/api/face/**").permitAll()
+                        // USER
+                        .requestMatchers(HttpMethod.GET, "/api/complaints/my")
+                        .hasRole("USER")
 
-                        // COMPLAINTS
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/complaints/**"
-                        ).hasAnyRole("USER", "OFFICER")
+                        // OFFICER
+                        .requestMatchers(HttpMethod.GET, "/api/complaints")
+                        .hasRole("OFFICER")
 
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/complaints/my"
-                        ).hasAnyRole("USER", "OFFICER")
+                        // BOTH
+                        .requestMatchers(HttpMethod.POST, "/api/complaints/**")
+                        .hasAnyRole("USER", "OFFICER")
 
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/complaints"
-                        ).hasRole("OFFICER")
+                        // 🔔 NOTIFICATIONS (USER + OFFICER)
+                        .requestMatchers("/api/notifications/**")
+                        .hasAnyRole("USER", "OFFICER")
 
-                        // CRIMINALS
-                        .requestMatchers("/api/criminals/**").hasRole("OFFICER")
-
-                        // EVERYTHING ELSE
                         .anyRequest().authenticated()
                 )
 
-                // 🔐 JWT FILTER
-                .addFilterBefore(
-                        jwtAuthFilter,
-                        UsernamePasswordAuthenticationFilter.class
-                )
+                .addFilterBefore(jwtAuthFilter,
+                        UsernamePasswordAuthenticationFilter.class)
 
-                // ❌ Disable defaults
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());
 

@@ -16,11 +16,9 @@ public class User {
     @Column(nullable = false)
     private String password;
 
-    @Enumerated(EnumType.STRING)
+    // ✅ ROLE STORED AS STRING
     @Column(nullable = false)
-    private Role role;
-
-    // Getters & Setters
+    private String role;
 
     public Long getId() {
         return id;
@@ -46,11 +44,12 @@ public class User {
         this.password = password;
     }
 
-    public Role getRole() {
+    // ✅ IMPORTANT
+    public String getRole() {
         return role;
     }
 
-    public void setRole(Role role) {
+    public void setRole(String role) {
         this.role = role;
     }
 }

@@ -9,5 +9,4 @@ public class CriminalFaceDetectionApplication {
 	public static void main(String[] args) {
 		SpringApplication.run(CriminalFaceDetectionApplication.class, args);
 	}
-
 }

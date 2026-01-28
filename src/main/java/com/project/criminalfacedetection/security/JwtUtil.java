@@ -1,8 +1,6 @@
 package com.project.criminalfacedetection.security;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Component;
 
@@ -12,46 +10,41 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
-    // ⚠️ Must be at least 256 bits for HS256
     private static final String SECRET_KEY =
-            "mysecretkeymysecretkeymysecretkeymysecretkey";
-
-    private static final long EXPIRATION_TIME = 1000 * 60 * 60; // 1 hour
+            "my-super-secret-key-my-super-secret-key"; // >=32 chars
 
     private Key getSignKey() {
         return Keys.hmacShaKeyFor(SECRET_KEY.getBytes());
     }
 
-    // ================= GENERATE TOKEN =================
-    public String generateToken(String username) {
+    public String generateToken(String username, String role) {
         return Jwts.builder()
                 .setSubject(username)
+                .claim("role", role)
                 .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
+                .setExpiration(new Date(System.currentTimeMillis() + 86400000))
                 .signWith(getSignKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
 
-    // ================= EXTRACT USERNAME =================
-    public String extractUsername(String token) {
-        return extractAllClaims(token).getSubject();
-    }
-
-    // ================= VALIDATE TOKEN =================
-    public boolean validateToken(String token, String username) {
-        String tokenUsername = extractUsername(token);
-        return (tokenUsername.equals(username) && !isTokenExpired(token));
-    }
-
-    private boolean isTokenExpired(String token) {
-        return extractAllClaims(token).getExpiration().before(new Date());
-    }
-
-    private Claims extractAllClaims(String token) {
+    public Claims extractAllClaims(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(getSignKey())
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
+    }
+
+    public String extractUsername(String token) {
+        return extractAllClaims(token).getSubject();
+    }
+
+    public String extractRole(String token) {
+        return extractAllClaims(token).get("role", String.class);
+    }
+
+    public boolean validateToken(String token) {
+        extractAllClaims(token);
+        return true;
     }
 }
